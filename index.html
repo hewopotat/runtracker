@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#D4607A" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RunTracker" />
+  <title>Running Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Apply theme before paint to avoid flash -->
+  <script>
+    (function(){
+      var t = localStorage.getItem('rp_theme') || 'default';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+
+<!-- LOG SHEET -->
+<div class="sheet-overlay" id="log-overlay" data-sheet="log">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title" id="log-sheet-title">Log workout</span>
+      <button class="close-btn" data-close="log">&#x2715;</button>
+    </div>
+    <div id="log-sheet-body"></div>
+  </div>
+</div>
+
+<!-- SETTINGS SHEET -->
+<div class="sheet-overlay" id="settings-overlay" data-sheet="settings">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x2699;&#xFE0F; Settings</span>
+      <button class="close-btn" data-close="settings">&#x2715;</button>
+    </div>
+
+    <div class="label" style="margin-bottom:8px">&#x1F3A8; Appearance</div>
+    <div id="theme-grid" class="theme-grid"></div>
+
+    <hr class="settings-divider" />
+
+    <div class="label" style="margin-bottom:10px">Spotify Playlists</div>
+    <div class="settings-field">
+      <label><span class="pl-dot" style="background:var(--green)"></span>Easy &mdash; long runs &amp; recovery</label>
+      <input type="url" id="pl-easy" placeholder="https://open.spotify.com/playlist/..." />
+    </div>
+    <div class="settings-field">
+      <label><span class="pl-dot" style="background:var(--blue)"></span>Steady &mdash; regular run days</label>
+      <input type="url" id="pl-steady" placeholder="https://open.spotify.com/playlist/..." />
+    </div>
+    <div class="settings-field">
+      <label><span class="pl-dot" style="background:var(--amber)"></span>Tempo &mdash; push yourself!</label>
+      <input type="url" id="pl-tempo" placeholder="https://open.spotify.com/playlist/..." />
+    </div>
+    <button class="save-btn" id="btn-save-playlists">Save playlists</button>
+
+    <hr class="settings-divider" />
+
+    <div class="label" style="margin-bottom:10px">Start Date (current plan)</div>
+    <div class="settings-field">
+      <label>Plan start date</label>
+      <input type="date" id="sd-settings" style="margin-bottom:0" />
+    </div>
+    <button class="save-btn" style="background:var(--blue);margin-top:8px" id="btn-save-startdate">Update start date</button>
+
+    <hr class="settings-divider" />
+
+    <div class="label" style="margin-bottom:8px">&#x1F916; AI Features</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:10px;line-height:1.5">
+      Paste your free <a href="https://huggingface.co/settings/tokens" target="_blank" style="color:var(--blue)">Hugging Face token</a> to enable AI coaching, strength generation &amp; daily motivation.
+    </div>
+    <div class="settings-field">
+      <label>HF Token</label>
+      <input type="password" id="hf-token" placeholder="hf_..." autocomplete="off" />
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:8px;margin-bottom:4px">
+      <button class="save-btn" style="margin-top:0;flex:1" id="btn-save-hftoken">Save token</button>
+      <span id="hftoken-saved" style="display:none;color:var(--green);font-size:13px;font-weight:600">&#x2713; Saved!</span>
+    </div>
+
+    <hr class="settings-divider" />
+
+    <div class="label" style="margin-bottom:8px">Workout Routines</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:10px;line-height:1.5">
+      Edit your pre-run warm-up, post-run stretches, recovery routine, and strength workout blocks.
+    </div>
+    <button class="save-btn" style="background:var(--purple-dark);margin-top:0" id="btn-open-routines">&#x1F9D8; Edit Routines</button>
+
+    <hr class="settings-divider" />
+
+    <div class="label" style="margin-bottom:8px">Backup &amp; Restore</div>
+    <div class="backup-row">
+      <button class="backup-btn export" id="btn-export">&#x2B07;&#xFE0F; Export backup</button>
+      <button class="backup-btn import" id="btn-import-trigger">&#x2B06;&#xFE0F; Import backup</button>
+    </div>
+    <input type="file" id="import-file" accept=".json" style="display:none" />
+    <div class="backup-note">Export saves all your goals, progress &amp; logs as a .json file.</div>
+
+    <hr class="settings-divider" />
+    <button class="txt-btn" style="color:var(--amber);display:block;width:100%;text-align:left;padding-left:0" id="btn-reset">
+      Reset current plan progress&hellip;
+    </button>
+  </div>
+</div>
+
+<!-- NEW GOAL SHEET -->
+<div class="sheet-overlay" id="newgoal-overlay" data-sheet="newgoal">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x1F3AF; New Goal</span>
+      <button class="close-btn" data-close="newgoal">&#x2715;</button>
+    </div>
+    <div class="field">
+      <label>Goal name</label>
+      <input type="text" id="ng-name" placeholder="e.g. Half Marathon, 5K Speed..." maxlength="40" />
+    </div>
+    <div class="label" style="margin-bottom:10px">Choose a training plan</div>
+    <div class="plan-picker" id="plan-picker"></div>
+    <div class="field">
+      <label>Start date</label>
+      <input type="date" id="ng-date" />
+    </div>
+    <button class="save-btn" id="btn-create-goal">Start this goal &#x1F680;</button>
+  </div>
+</div>
+
+<!-- CUSTOM PLAN BUILDER SHEET -->
+<div class="sheet-overlay" id="builder-overlay" data-sheet="builder">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x1F6E0;&#xFE0F; Build My Workout Plan</span>
+      <button class="close-btn" data-close="builder">&#x2715;</button>
+    </div>
+    <div class="field">
+      <label>Plan name</label>
+      <input type="text" id="builder-name" placeholder="e.g. My Strength &amp; Cardio Mix" maxlength="50" />
+    </div>
+    <div class="field">
+      <label>Start date</label>
+      <input type="date" id="builder-date" />
+    </div>
+    <div class="label" style="margin-bottom:8px">Weeks &amp; Daily Workouts</div>
+    <div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.5">
+      For each day set a <b>type</b> and a brief <b>description</b>.
+    </div>
+    <div id="builder-weeks-root"></div>
+    <button class="add-week-btn" id="btn-add-week">&#xFF0B; Add another week</button>
+    <button class="save-btn" id="btn-builder-save">Create my plan &#x1F680;</button>
+  </div>
+</div>
+
+<!-- EDIT GOAL PLAN SHEET -->
+<div class="sheet-overlay" id="editgoal-overlay" data-sheet="editgoal">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x270F;&#xFE0F; Edit Plan</span>
+      <button class="close-btn" data-close="editgoal">&#x2715;</button>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.5">
+      Change the type or description of any day, or reorder days within a week using &#x2191;/&#x2193;.
+      Saving converts built-in plans to a custom plan.
+    </div>
+    <div id="editgoal-body"></div>
+    <button class="save-btn" id="btn-save-editgoal" style="margin-top:1rem">Save changes &#x2713;</button>
+  </div>
+</div>
+
+<!-- AI GOAL GENERATOR SHEET -->
+<div class="sheet-overlay" id="aigoalgen-overlay" data-sheet="aigoalgen">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x2728; AI Goal Generator</span>
+      <button class="close-btn" data-close="aigoalgen">&#x2715;</button>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">
+      Describe your goal and let AI build a personalised week-by-week training plan.
+    </div>
+    <div class="field">
+      <label>Goal name</label>
+      <input type="text" id="aigoalgen-goal-name" placeholder="e.g. Run my first 5K" maxlength="50" />
+    </div>
+    <div class="field">
+      <label>What do you want to achieve?</label>
+      <textarea id="aigoalgen-intention" placeholder="e.g. Run a 5K in 8 weeks, build base fitness..." style="min-height:70px"></textarea>
+    </div>
+    <div class="field">
+      <label>Fitness level</label>
+      <select id="aigoalgen-level">
+        <option value="Beginner">Beginner</option>
+        <option value="Intermediate" selected>Intermediate</option>
+        <option value="Advanced">Advanced</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Days per week</label>
+        <select id="aigoalgen-days">
+          <option value="2">2 days</option>
+          <option value="3" selected>3 days</option>
+          <option value="4">4 days</option>
+          <option value="5">5 days</option>
+          <option value="6">6 days</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Plan length</label>
+        <select id="aigoalgen-weeks">
+          <option value="4">4 weeks</option>
+          <option value="6">6 weeks</option>
+          <option value="8" selected>8 weeks</option>
+          <option value="10">10 weeks</option>
+          <option value="12">12 weeks</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Start date</label>
+      <input type="date" id="aigoalgen-start-date" />
+    </div>
+    <div class="field">
+      <label>Equipment / restrictions (optional)</label>
+      <input type="text" id="aigoalgen-equipment" placeholder="e.g. treadmill only, knee injury..." />
+    </div>
+    <button class="save-btn" style="background:var(--purple-dark)" id="btn-aigoalgen-generate">&#x2728; Generate plan</button>
+    <div id="aigoalgen-status"></div>
+    <div id="aigoalgen-preview"></div>
+    <button class="save-btn" id="btn-aigoalgen-create" style="display:none;margin-top:1rem;background:var(--green)">&#x1F680; Create this goal</button>
+  </div>
+</div>
+
+<!-- HELP SHEET -->
+<div class="sheet-overlay" id="help-overlay" data-sheet="help">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x2753; How to Use &amp; FAQs</span>
+      <button class="close-btn" data-close="help">&#x2715;</button>
+    </div>
+    <div id="help-root"></div>
+  </div>
+</div>
+
+<!-- DAY DETAIL SHEET -->
+<div class="sheet-overlay" id="daydetail-overlay" data-sheet="daydetail">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title" id="dd-title">Workout Detail</span>
+      <button class="close-btn" data-close="daydetail">&#x2715;</button>
+    </div>
+    <div id="dd-body"></div>
+  </div>
+</div>
+
+<!-- ROUTINES EDITOR SHEET -->
+<div class="sheet-overlay" id="routines-overlay" data-sheet="routines">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x1F9D8; Edit Routines</span>
+      <button class="close-btn" data-close="routines">&#x2715;</button>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.5">
+      Customise your warm-up, stretch, and workout lists. Changes save when you tap Save.
+    </div>
+    <div class="re-tab-row" id="re-tab-row"></div>
+    <div id="re-editor-body"></div>
+    <button class="save-btn" id="btn-save-routines">Save routines &#x2713;</button>
+  </div>
+</div>
+
+<!-- AI STRENGTH GENERATOR SHEET -->
+<div class="sheet-overlay" id="aigen-overlay" data-sheet="aigen">
+  <div class="sheet">
+    <div class="sheet-header">
+      <span class="sheet-title">&#x1F916; AI Strength Generator</span>
+      <button class="close-btn" data-close="aigen">&#x2715;</button>
+    </div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:1rem;line-height:1.6">
+      Describe your goals and equipment. AI generates a progressive strength program across all your plan weeks.
+    </div>
+    <div class="field">
+      <label>Your fitness level</label>
+      <select id="ai-level">
+        <option value="beginner">Beginner</option>
+        <option value="intermediate" selected>Intermediate</option>
+        <option value="advanced">Advanced</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Equipment available</label>
+      <select id="ai-equipment">
+        <option value="bodyweight only">Bodyweight only</option>
+        <option value="resistance bands">Resistance bands</option>
+        <option value="dumbbells" selected>Dumbbells</option>
+        <option value="full gym">Full gym</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Focus areas (optional)</label>
+      <input type="text" id="ai-focus" placeholder="e.g. core strength, injury prevention..." />
+    </div>
+    <div class="field">
+      <label>Anything to avoid?</label>
+      <input type="text" id="ai-avoid" placeholder="e.g. knee pain, no jumping..." />
+    </div>
+    <button class="save-btn" style="background:var(--purple-dark)" id="btn-ai-generate">&#x2728; Generate my strength program</button>
+    <div id="ai-gen-status" style="display:none;margin-top:1rem"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="page">
+  <div id="offline-badge">&#x26A1; Offline mode &mdash; all data saved locally</div>
+  <div id="install-banner">
+    <span>&#x1F4F2; Add to your home screen</span>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button id="install-btn">Install</button>
+      <button id="dismiss-banner">&times;</button>
+    </div>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1 id="tab-title">Running Tracker</h1>
+      <p class="subtitle" id="tab-subtitle">One day at a time</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px">
+      <button class="gear-btn" id="btn-help" title="Help &amp; FAQs">&#x2753;</button>
+      <button class="gear-btn" id="btn-settings" title="Settings">&#x2699;&#xFE0F;</button>
+    </div>
+  </div>
+
+  <div class="tab-content active" id="tab-today"><div id="root"></div></div>
+  <div class="tab-content" id="tab-overview"><div id="overview-root"></div></div>
+  <div class="tab-content" id="tab-log"><div id="log-root"></div></div>
+  <div class="tab-content" id="tab-stats"><div id="stats-root"></div></div>
+  <div class="tab-content" id="tab-goals"><div id="goals-root"></div></div>
+</div>
+
+<!-- TAB BAR -->
+<nav class="tab-bar">
+  <button class="tab-btn" data-tab="overview"><span class="tab-icon">&#x1F4CB;</span>Plan</button>
+  <button class="tab-btn" data-tab="log"><span class="tab-icon">&#x1F4D3;</span>Log</button>
+  <button class="tab-btn active" data-tab="today"><span class="tab-icon">&#x1F3C3;</span>Today</button>
+  <button class="tab-btn" data-tab="stats"><span class="tab-icon">&#x1F4CA;</span>Stats</button>
+  <button class="tab-btn" data-tab="goals"><span class="tab-icon">&#x1F3AF;</span>Goals</button>
+</nav>
+
+<!-- Scripts in dependency order -->
+<script src="storage.js"></script>
+<script src="data.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/sheets.js"></script>
+<script src="js/routines.js"></script>
+<script src="js/builder.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/log.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
